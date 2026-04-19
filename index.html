@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Meal Planner">
+<title>Meal Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #242424;
+    --border: #2e2e2e;
+    --text: #f0ece4;
+    --text2: #8a8580;
+    --text3: #5a5550;
+    --accent: #c84b2f;
+    --accent2: #e8a87c;
+    --green: #4a9b6f;
+    --safe: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; overflow: hidden; }
+
+  /* App shell */
+  #app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+
+  /* Header */
+  .header {
+    padding: 16px 20px 12px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .header-title { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 900; letter-spacing: -0.02em; }
+  .header-title span { color: var(--accent); }
+  .header-sub { font-size: 11px; color: var(--text3); letter-spacing: 0.06em; text-transform: uppercase; margin-top: 1px; }
+
+  /* Screens */
+  .screen { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(80px + var(--safe)); }
+  .screen.hidden { display: none; }
+
+  /* Section headers */
+  .section-label {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--text3);
+    padding: 20px 20px 8px;
+  }
+
+  /* Input rows */
+  .input-row {
+    margin: 0 16px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .input-label { font-size: 11px; color: var(--text3); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .input-field {
+    width: 100%; background: transparent; border: none; outline: none;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px;
+    line-height: 1.4;
+  }
+  .input-field::placeholder { color: var(--text3); }
+
+  /* Day rows */
+  .day-row {
+    margin: 0 16px 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    position: relative;
+  }
+  .day-row.selected { border-color: var(--accent); background: #1f1714; }
+  .day-row.skip { border-color: var(--text3); opacity: 0.6; }
+  .day-label { width: 38px; flex-shrink: 0; }
+  .day-name { font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 0.08em; text-transform: uppercase; }
+  .day-date { font-size: 10px; color: var(--text3); }
+  .day-protein { flex: 1; font-size: 14px; font-weight: 500; color: var(--text2); }
+  .day-protein.set { color: var(--text); }
+  .day-chevron { color: var(--text3); font-size: 14px; }
+
+  /* Protein sheet */
+  .sheet-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    z-index: 100; display: flex; align-items: flex-end;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .sheet-overlay.open { opacity: 1; pointer-events: all; }
+  .sheet {
+    width: 100%; background: var(--surface);
+    border-radius: 20px 20px 0 0;
+    padding-bottom: calc(20px + var(--safe));
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+    max-height: 85vh; overflow-y: auto;
+  }
+  .sheet-overlay.open .sheet { transform: translateY(0); }
+  .sheet-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 12px auto 16px; }
+  .sheet-title { font-size: 13px; font-weight: 600; color: var(--text2); text-align: center; margin-bottom: 16px; letter-spacing: 0.04em; }
+  .sheet-option {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+    cursor: pointer; transition: background 0.1s;
+    font-size: 16px; font-weight: 500;
+  }
+  .sheet-option:active { background: var(--surface2); }
+  .sheet-option-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--surface2); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .sheet-option-name { flex: 1; }
+  .sheet-option-check { color: var(--accent); font-size: 18px; opacity: 0; }
+  .sheet-option.active .sheet-option-check { opacity: 1; }
+
+  /* Favorites section in sheet */
+  .sheet-favorites-list { padding: 0 20px 8px; }
+  .fav-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 11px 14px;
+    background: var(--surface2);
+    border-radius: 10px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .fav-item:active { background: #2e2e2e; }
+  .fav-item-name { flex: 1; font-size: 15px; font-weight: 500; }
+  .fav-item-star { color: var(--accent2); font-size: 18px; }
+
+  /* Meal options */
+  .options-day-header {
+    padding: 20px 20px 10px;
+    display: flex; align-items: baseline; gap: 10px;
+  }
+  .options-day-name { font-family: 'Playfair Display', serif; font-size: 24px; font-weight: 900; }
+  .options-day-protein { font-size: 12px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+
+  .meal-option {
+    margin: 0 16px 10px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    position: relative;
+  }
+  .meal-option:active { background: var(--surface2); }
+  .meal-option.chosen { border-color: var(--accent); background: #1f1714; }
+  .meal-option-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .meal-option-name { font-size: 16px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; flex: 1; }
+  .meal-star-btn {
+    background: none; border: none; font-size: 22px; cursor: pointer;
+    padding: 0; line-height: 1; color: var(--text3); flex-shrink: 0;
+    transition: color 0.15s, transform 0.15s;
+  }
+  .meal-star-btn.starred { color: var(--accent2); transform: scale(1.15); }
+  .meal-desc { font-size: 13px; color: var(--text2); line-height: 1.5; margin-bottom: 8px; }
+  .meal-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .tag {
+    font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 20px;
+    letter-spacing: 0.03em; text-transform: uppercase;
+  }
+  .tag-quick { background: #1a2a3a; color: #6ab0e8; }
+  .tag-fave { background: #2a1a0a; color: var(--accent2); }
+  .tag-veg { background: #0a2a1a; color: #6acea0; }
+  .tag-one-pot { background: #2a0a2a; color: #c06ad0; }
+  .meal-recipe-link { font-size: 12px; color: var(--accent); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+
+  /* Day nav for options screen */
+  .day-nav {
+    display: flex; gap: 6px; padding: 12px 16px;
+    overflow-x: auto; flex-shrink: 0;
+    border-bottom: 1px solid var(--border);
+    -ms-overflow-style: none; scrollbar-width: none;
+  }
+  .day-nav::-webkit-scrollbar { display: none; }
+  .day-nav-btn {
+    flex-shrink: 0; padding: 7px 14px; border-radius: 20px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text2); font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .day-nav-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .day-nav-btn.done { border-color: var(--green); color: var(--green); }
+  .day-nav-btn.skip { opacity: 0.4; }
+
+  /* Plan summary screen */
+  .plan-day-card {
+    margin: 0 16px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .plan-day-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .plan-day-card-day { font-size: 10px; font-weight: 700; color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; }
+  .plan-day-card-meal { font-size: 16px; font-weight: 700; line-height: 1.3; margin-bottom: 4px; }
+  .plan-day-card-desc { font-size: 12px; color: var(--text2); }
+
+  /* Grocery screen */
+  .grocery-category { margin: 0 16px 20px; }
+  .grocery-cat-name { font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .grocery-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .grocery-item:last-child { border-bottom: none; }
+  .grocery-check { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--border); flex-shrink: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.15s; }
+  .grocery-check.checked { background: var(--green); border-color: var(--green); }
+  .grocery-check.checked::after { content: '✓'; font-size: 12px; color: white; font-weight: 700; }
+  .grocery-item-name { font-size: 15px; flex: 1; transition: color 0.15s; }
+  .grocery-item-name.checked { color: var(--text3); text-decoration: line-through; }
+
+  /* Bottom nav */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    display: flex;
+    padding-bottom: var(--safe);
+    z-index: 50;
+  }
+  .nav-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    padding: 10px 0 8px; gap: 3px; cursor: pointer;
+    border: none; background: none; color: var(--text3);
+    font-family: 'DM Sans', sans-serif; transition: color 0.15s;
+  }
+  .nav-btn.active { color: var(--accent); }
+  .nav-btn-icon { font-size: 20px; }
+  .nav-btn-label { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+
+  /* Generate button */
+  .generate-btn {
+    position: fixed; bottom: calc(70px + var(--safe)); left: 16px; right: 16px;
+    background: var(--accent); border: none; color: #fff;
+    padding: 16px; border-radius: 14px; font-size: 15px; font-weight: 700;
+    letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    box-shadow: 0 4px 24px rgba(200, 75, 47, 0.35);
+    transition: background 0.15s, transform 0.1s;
+    z-index: 49;
+  }
+  .generate-btn:active { transform: scale(0.98); }
+  .generate-btn:disabled { background: var(--text3); box-shadow: none; }
+
+  /* Loading overlay */
+  .loading-overlay {
+    position: fixed; inset: 0; background: rgba(15,15,15,0.92);
+    z-index: 200; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .loading-overlay.visible { opacity: 1; pointer-events: all; }
+  .loading-spinner {
+    width: 44px; height: 44px; border: 3px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 14px; color: var(--text2); }
+  .loading-title { font-family: 'Playfair Display', serif; font-size: 22px; color: var(--text); }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: calc(90px + var(--safe)); left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-size: 13px; font-weight: 500;
+    padding: 10px 20px; border-radius: 20px;
+    opacity: 0; transition: all 0.2s; z-index: 300; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Favorites management */
+  .fav-manage-item {
+    display: flex; align-items: center; gap: 12px;
+    margin: 0 16px 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px;
+  }
+  .fav-manage-name { flex: 1; font-size: 15px; font-weight: 500; }
+  .fav-delete-btn { background: none; border: none; color: var(--text3); font-size: 18px; cursor: pointer; padding: 4px; }
+
+  /* Empty states */
+  .empty-state { text-align: center; padding: 60px 30px; color: var(--text3); }
+  .empty-icon { font-size: 48px; margin-bottom: 16px; }
+  .empty-title { font-size: 18px; font-weight: 700; color: var(--text2); margin-bottom: 8px; }
+  .empty-body { font-size: 14px; line-height: 1.6; }
+
+  /* API key input */
+  .api-key-screen { padding: 30px 20px; }
+  .api-key-title { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 900; margin-bottom: 8px; }
+  .api-key-sub { font-size: 14px; color: var(--text2); line-height: 1.6; margin-bottom: 28px; }
+  .api-key-input {
+    width: 100%; background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; color: var(--text);
+    font-family: monospace; font-size: 13px; outline: none;
+    transition: border-color 0.15s;
+  }
+  .api-key-input:focus { border-color: var(--accent); }
+  .api-key-save-btn {
+    width: 100%; margin-top: 14px; background: var(--accent); border: none;
+    color: #fff; padding: 16px; border-radius: 12px; font-size: 15px;
+    font-weight: 700; cursor: pointer; font-family: 'DM Sans', sans-serif;
+  }
+  .api-key-link { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <div>
+      <div class="header-title">Meal <span>Planner</span></div>
+      <div class="header-sub">Weekly plan & grocery list</div>
+    </div>
+    <button onclick="showSettings()" style="background:none;border:none;color:var(--text3);font-size:22px;cursor:pointer;">⚙️</button>
+  </div>
+
+  <!-- PLAN SCREEN -->
+  <div id="screen-plan" class="screen">
+    <div class="section-label">This week</div>
+    <div class="input-row">
+      <div class="input-label">What's in the fridge?</div>
+      <input class="input-field" id="fridge-input" placeholder="e.g. leftover rice, eggs, zucchini..." type="text">
+    </div>
+    <div class="input-row">
+      <div class="input-label">What won't the kids eat?</div>
+      <input class="input-field" id="avoid-input" placeholder="e.g. mushrooms, onions..." type="text">
+    </div>
+    <div class="section-label">Proteins</div>
+    <div id="day-rows"></div>
+    <div style="height: 140px;"></div>
+  </div>
+
+  <!-- OPTIONS SCREEN -->
+  <div id="screen-options" class="screen hidden">
+    <div class="day-nav" id="day-nav"></div>
+    <div id="options-content"></div>
+    <div style="height: 80px;"></div>
+  </div>
+
+  <!-- SUMMARY SCREEN -->
+  <div id="screen-summary" class="screen hidden">
+    <div class="section-label">Your week</div>
+    <div id="summary-content"></div>
+    <div class="section-label" style="margin-top:8px;">Grocery list</div>
+    <div id="grocery-content"></div>
+    <div style="height: 80px;"></div>
+  </div>
+
+  <!-- FAVORITES SCREEN -->
+  <div id="screen-favorites" class="screen hidden">
+    <div class="section-label">Saved favorites</div>
+    <div id="favorites-content"></div>
+    <div style="height: 80px;"></div>
+  </div>
+
+  <!-- Bottom nav -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" id="nav-plan" onclick="switchTab('plan')">
+      <span class="nav-btn-icon">📋</span>
+      <span class="nav-btn-label">Plan</span>
+    </button>
+    <button class="nav-btn" id="nav-options" onclick="switchTab('options')">
+      <span class="nav-btn-icon">🍽️</span>
+      <span class="nav-btn-label">Meals</span>
+    </button>
+    <button class="nav-btn" id="nav-summary" onclick="switchTab('summary')">
+      <span class="nav-btn-icon">🛒</span>
+      <span class="nav-btn-label">Grocery</span>
+    </button>
+    <button class="nav-btn" id="nav-favorites" onclick="switchTab('favorites')">
+      <span class="nav-btn-icon">⭐</span>
+      <span class="nav-btn-label">Favorites</span>
+    </button>
+  </nav>
+
+  <!-- Generate button (shown on plan screen) -->
+  <button class="generate-btn" id="generate-btn" onclick="generatePlan()">Generate Meal Plan →</button>
+</div>
+
+<!-- Protein Sheet -->
+<div class="sheet-overlay" id="protein-sheet" onclick="closeSheet(event)">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="sheet-title">Select protein</div>
+    <div id="sheet-options"></div>
+  </div>
+</div>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loading">
+  <div class="loading-spinner"></div>
+  <div class="loading-title">Building your plan</div>
+  <div class="loading-text" id="loading-text">Generating meal options...</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const SHORT = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const PROTEINS = [
+  {id:"veggie", label:"Veggie", icon:"🥦"},
+  {id:"chicken", label:"Chicken", icon:"🐓"},
+  {id:"beef", label:"Beef", icon:"🥩"},
+  {id:"salmon", label:"Salmon", icon:"🐟"},
+  {id:"pork", label:"Pork", icon:"🐷"},
+  {id:"shrimp", label:"Shrimp", icon:"🍤"},
+  {id:"turkey", label:"Turkey", icon:"🦃"},
+  {id:"lamb", label:"Lamb", icon:"🐑"},
+  {id:"tuna", label:"Tuna", icon:"🐠"},
+  {id:"sausage", label:"Sausage", icon:"🌭"},
+  {id:"pizza", label:"Pizza Night", icon:"🍕"},
+  {id:"out", label:"Ordering Out", icon:"🥡"},
+  {id:"favorites", label:"Favorites", icon:"⭐"},
+];
+const SKIP_IDS = ["pizza","out"];
+const DEFAULT_FAVORITES = [
+  {id:"f1", name:"Sausage, Peppers and Onions", meal:"Sausage, Peppers and Onions", recipeUrl:"", tags:["fave"]},
+  {id:"f2", name:"Gnocchi", meal:"Gnocchi", recipeUrl:"", tags:["fave"]},
+  {id:"f3", name:"Salmon Bowl", meal:"Salmon Bowl", recipeUrl:"", tags:["fave"]},
+];
+const PREFERENCES = "Family of 4, no shellfish, kids prefer mild flavors, nothing too spicy";
+
+// State
+let apiKey = localStorage.getItem("mp_api_key") || "";
+let selections = {}; // day -> {proteinId, favoriteName, favoriteMeal}
+let generatedOptions = {}; // day -> [{meal, description, tags, recipeUrl}]
+let chosenMeals = {}; // day -> meal object
+let groceryList = {}; // category -> [items]
+let checkedItems = {}; // item key -> bool
+let currentSheetDay = null;
+let activeOptionsDay = DAYS[0];
+let currentTab = "plan";
+
+function getFavorites() {
+  try { return JSON.parse(localStorage.getItem("mp_favorites") || "null") || DEFAULT_FAVORITES.slice(); }
+  catch(e) { return DEFAULT_FAVORITES.slice(); }
+}
+function saveFavorites(favs) { localStorage.setItem("mp_favorites", JSON.stringify(favs)); }
+function getApiKey() { return localStorage.getItem("mp_api_key") || ""; }
+
+// Init
+window.onload = function() {
+  if (!getApiKey()) { showApiKeyPrompt(); return; }
+  initDayRows();
+  renderFavorites();
+};
+
+function showApiKeyPrompt() {
+  const screen = document.getElementById("screen-plan");
+  screen.innerHTML = `
+    <div class="api-key-screen">
+      <div class="api-key-title">Welcome</div>
+      <div class="api-key-sub">Enter your Anthropic API key to get started. Get one at <a class="api-key-link" href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>.</div>
+      <input class="api-key-input" id="api-key-field" type="password" placeholder="sk-ant-api03-...">
+      <button class="api-key-save-btn" onclick="saveApiKey()">Save & Continue</button>
+    </div>`;
+  document.getElementById("generate-btn").style.display = "none";
+}
+
+function saveApiKey() {
+  const key = document.getElementById("api-key-field").value.trim();
+  if (!key.startsWith("sk-")) { showToast("Invalid API key format"); return; }
+  localStorage.setItem("mp_api_key", key);
+  location.reload();
+}
+
+function showSettings() {
+  const key = getApiKey();
+  const masked = key ? key.slice(0,12) + "..." : "Not set";
+  if (confirm("API Key: " + masked + "\n\nTap OK to update your API key.")) {
+    localStorage.removeItem("mp_api_key");
+    location.reload();
+  }
+}
+
+function initDayRows() {
+  const container = document.getElementById("day-rows");
+  container.innerHTML = "";
+  DAYS.forEach((day, i) => {
+    const sel = selections[day];
+    const protein = sel ? PROTEINS.find(p => p.id === sel.proteinId) : null;
+    const isSkip = sel && SKIP_IDS.includes(sel.proteinId);
+    const isFav = sel && sel.proteinId === "favorites";
+    let proteinLabel = "Tap to select";
+    if (protein && !isFav) proteinLabel = protein.icon + " " + protein.label;
+    if (isFav && sel.favoriteName) proteinLabel = "⭐ " + sel.favoriteName;
+
+    const div = document.createElement("div");
+    div.className = "day-row" + (sel ? " selected" : "") + (isSkip ? " skip" : "");
+    div.innerHTML = `
+      <div class="day-label">
+        <div class="day-name">${SHORT[i]}</div>
+        <div class="day-date">${day.slice(0,3)}</div>
+      </div>
+      <div class="day-protein ${sel ? 'set' : ''}">${proteinLabel}</div>
+      <div class="day-chevron">›</div>`;
+    div.onclick = () => openProteinSheet(day);
+    container.appendChild(div);
+  });
+}
+
+function openProteinSheet(day) {
+  currentSheetDay = day;
+  document.getElementById("sheet-title").textContent = day;
+  const sel = selections[day];
+  const container = document.getElementById("sheet-options");
+  container.innerHTML = "";
+
+  PROTEINS.forEach(p => {
+    const isActive = sel && sel.proteinId === p.id;
+    const div = document.createElement("div");
+    div.className = "sheet-option" + (isActive ? " active" : "");
+    div.innerHTML = `
+      <div class="sheet-option-icon">${p.icon}</div>
+      <div class="sheet-option-name">${p.label}</div>
+      <div class="sheet-option-check">✓</div>`;
+
+    if (p.id === "favorites") {
+      div.onclick = () => { closeSheetImmediate(); openFavoritePicker(day); };
+    } else {
+      div.onclick = () => {
+        selections[day] = { proteinId: p.id, favoriteName: null, favoriteMeal: null };
+        closeSheetImmediate();
+        initDayRows();
+      };
+    }
+    container.appendChild(div);
+  });
+
+  document.getElementById("protein-sheet").classList.add("open");
+}
+
+function openFavoritePicker(day) {
+  const favs = getFavorites();
+  currentSheetDay = day;
+  document.getElementById("sheet-title").textContent = day + " — Favorites";
+  const container = document.getElementById("sheet-options");
+  container.innerHTML = "";
+
+  if (favs.length === 0) {
+    container.innerHTML = `<div style="padding:30px 20px;text-align:center;color:var(--text3);">No favorites saved yet.<br>Star a meal after generating to save it.</div>`;
+  } else {
+    const list = document.createElement("div");
+    list.className = "sheet-favorites-list";
+    favs.forEach(fav => {
+      const div = document.createElement("div");
+      div.className = "fav-item";
+      div.innerHTML = `<span class="fav-item-star">⭐</span><span class="fav-item-name">${fav.name}</span>`;
+      div.onclick = () => {
+        selections[day] = { proteinId: "favorites", favoriteName: fav.name, favoriteMeal: fav };
+        closeSheetImmediate();
+        initDayRows();
+      };
+      list.appendChild(div);
+    });
+    container.appendChild(list);
+  }
+
+  document.getElementById("protein-sheet").classList.add("open");
+}
+
+function closeSheet(e) {
+  if (e.target === document.getElementById("protein-sheet")) closeSheetImmediate();
+}
+function closeSheetImmediate() {
+  document.getElementById("protein-sheet").classList.remove("open");
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  ["plan","options","summary","favorites"].forEach(t => {
+    document.getElementById("screen-" + t).classList.toggle("hidden", t !== tab);
+    document.getElementById("nav-" + t).classList.toggle("active", t === tab);
+  });
+  document.getElementById("generate-btn").style.display = tab === "plan" ? "block" : "none";
+  if (tab === "favorites") renderFavorites();
+  if (tab === "summary") renderSummary();
+}
+
+async function generatePlan() {
+  const key = getApiKey();
+  if (!key) { showToast("No API key set"); return; }
+
+  const cookDays = DAYS.filter(d => {
+    const s = selections[d];
+    return s && !SKIP_IDS.includes(s.proteinId) && s.proteinId !== "favorites";
+  });
+
+  if (cookDays.length === 0) { showToast("Select at least one protein day"); return; }
+
+  const fridgeItems = document.getElementById("fridge-input").value.trim();
+  const kidsAvoid = document.getElementById("avoid-input").value.trim();
+
+  showLoading("Generating meal options...");
+
+  const meatSummary = cookDays.map(d => {
+    const s = selections[d];
+    return d + ": " + (s.proteinId === "veggie" ? "vegetarian" : s.proteinId);
+  }).join("\n");
+
+  let extraContext = "";
+  if (fridgeItems) extraContext += "\nFridge items to use up (incorporate into meals): " + fridgeItems;
+  if (kidsAvoid) extraContext += "\nFoods kids will not eat (never include): " + kidsAvoid;
+  if (fridgeItems) extraContext += "\nDo NOT put fridge items in grocery list.";
+
+  const prompt = "Generate a meal plan with 3 options per day for these days only.\n\nPreferences: " + PREFERENCES + extraContext + "\n\nDays:\n" + meatSummary + "\n\nReturn ONLY raw JSON starting with { ending with }.\n{\"days\":[{\"day\":\"Monday\",\"options\":[{\"meal\":\"Name\",\"description\":\"Under 10 words.\",\"tags\":[\"quick\"],\"recipeUrl\":\"https://www.allrecipes.com/recipe/...\"},{\"meal\":\"Name2\",\"description\":\"Desc.\",\"tags\":[\"fave\"],\"recipeUrl\":\"https://www.budgetbytes.com/...\"},{\"meal\":\"Name3\",\"description\":\"Desc.\",\"tags\":[\"one-pot\"],\"recipeUrl\":\"https://www.simplyrecipes.com/...\"}]}]}\n\nRules: only listed days in order, exactly 3 options per day matching the assigned protein, at least one option uses fridge items if provided, never use avoided foods, real recipe URLs from allrecipes.com budgetbytes.com simplyrecipes.com recipetineats.com, tags 1-2 from: veg fave quick one-pot, veg only for vegetarian.";
+
+  try {
+    const res = await callClaude(key, prompt, 4000);
+    const parsed = parseJSON(res);
+    if (!parsed.days) throw new Error("Missing days");
+
+    generatedOptions = {};
+    parsed.days.forEach(d => { generatedOptions[d.day] = d.options; });
+
+    // Pre-select first option for each cook day
+    cookDays.forEach(day => {
+      if (generatedOptions[day] && generatedOptions[day].length > 0) {
+        chosenMeals[day] = generatedOptions[day][0];
+      }
+    });
+
+    // Auto-fill skip and favorites days
+    DAYS.forEach(day => {
+      const s = selections[day];
+      if (!s) return;
+      if (SKIP_IDS.includes(s.proteinId)) {
+        const p = PROTEINS.find(pr => pr.id === s.proteinId);
+        chosenMeals[day] = { meal: p.label, description: "", tags: [], recipeUrl: "", isSkip: true };
+      }
+      if (s.proteinId === "favorites" && s.favoriteMeal) {
+        chosenMeals[day] = { ...s.favoriteMeal, isFavorite: true };
+      }
+    });
+
+    // Now generate grocery list
+    updateLoading("Building grocery list...");
+    await generateGroceryList(key, fridgeItems, kidsAvoid);
+
+    hideLoading();
+    activeOptionsDay = cookDays[0];
+    renderOptionsScreen();
+    switchTab("options");
+    showToast("Plan ready! Pick your meals below.");
+
+  } catch(e) {
+    hideLoading();
+    showToast("Error: " + e.message.slice(0, 60));
+    console.error(e);
+  }
+}
+
+async function generateGroceryList(key, fridgeItems, kidsAvoid) {
+  const groceryMeals = DAYS.filter(d => chosenMeals[d] && !chosenMeals[d].isSkip)
+    .map(d => d + ": " + chosenMeals[d].meal).join("\n");
+
+  if (!groceryMeals) { groceryList = {}; return; }
+
+  let fridgeCtx = fridgeItems ? "\nAlready have (exclude from list): " + fridgeItems : "";
+  let avoidCtx = kidsAvoid ? "\nNever include: " + kidsAvoid : "";
+
+  const prompt = "Generate a grocery list for these meals.\n\nMeals:\n" + groceryMeals + fridgeCtx + avoidCtx + "\n\nReturn ONLY raw JSON.\n{\"grocery\":{\"Produce\":[\"item (qty)\"],\"Proteins\":[\"item (qty)\"],\"Pantry\":[\"item (qty)\"],\"Dairy\":[\"item (qty)\"]}}\n\nCombine all meals, exclude fridge items, family of 4 quantities, only items to purchase.";
+
+  const res = await callClaude(key, prompt, 1000);
+  const parsed = parseJSON(res);
+  groceryList = parsed.grocery || {};
+  checkedItems = {};
+}
+
+function renderOptionsScreen() {
+  // Build day nav
+  const nav = document.getElementById("day-nav");
+  nav.innerHTML = "";
+  const cookDays = DAYS.filter(d => generatedOptions[d]);
+  cookDays.forEach(day => {
+    const btn = document.createElement("button");
+    const short = SHORT[DAYS.indexOf(day)];
+    btn.className = "day-nav-btn" + (day === activeOptionsDay ? " active" : "") + (chosenMeals[day] ? " done" : "");
+    btn.textContent = short;
+    btn.onclick = () => { activeOptionsDay = day; renderOptionsScreen(); };
+    nav.appendChild(btn);
+  });
+
+  // Build options content
+  const content = document.getElementById("options-content");
+  content.innerHTML = "";
+
+  const options = generatedOptions[activeOptionsDay] || [];
+  const chosen = chosenMeals[activeOptionsDay];
+
+  const header = document.createElement("div");
+  header.className = "options-day-header";
+  const s = selections[activeOptionsDay];
+  const protein = s ? PROTEINS.find(p => p.id === s.proteinId) : null;
+  header.innerHTML = `<div class="options-day-name">${activeOptionsDay}</div><div class="options-day-protein">${protein ? protein.icon + " " + protein.label : ""}</div>`;
+  content.appendChild(header);
+
+  options.forEach((opt, i) => {
+    const isChosen = chosen && chosen.meal === opt.meal;
+    const favs = getFavorites();
+    const isStarred = favs.some(f => f.meal === opt.meal);
+
+    const card = document.createElement("div");
+    card.className = "meal-option" + (isChosen ? " chosen" : "");
+    card.innerHTML = `
+      <div class="meal-option-top">
+        <div class="meal-option-name">${opt.meal}</div>
+        <button class="meal-star-btn ${isStarred ? 'starred' : ''}" onclick="toggleFavorite(event, '${escHtml(opt.meal)}', '${escHtml(opt.recipeUrl || '')}', '${escHtml((opt.tags||[]).join(','))}')">★</button>
+      </div>
+      <div class="meal-desc">${opt.description || ""}</div>
+      <div class="meal-tags">${(opt.tags||[]).map(t => `<span class="tag tag-${t}">${t}</span>`).join("")}</div>
+      ${opt.recipeUrl ? `<a class="meal-recipe-link" href="${opt.recipeUrl}" target="_blank">View recipe →</a>` : ""}`;
+
+    card.onclick = (e) => {
+      if (e.target.classList.contains("meal-star-btn") || e.target.tagName === "A") return;
+      chosenMeals[activeOptionsDay] = opt;
+
+      // Auto-advance to next unfinished day
+      const idx = cookDays.indexOf(activeOptionsDay);
+      const nextDay = cookDays[idx + 1];
+      if (nextDay) { activeOptionsDay = nextDay; }
+
+      renderOptionsScreen();
+    };
+    content.appendChild(card);
+  });
+}
+
+function toggleFavorite(e, meal, recipeUrl, tagsStr) {
+  e.stopPropagation();
+  const favs = getFavorites();
+  const existing = favs.findIndex(f => f.meal === meal);
+
+  if (existing >= 0) {
+    favs.splice(existing, 1);
+    saveFavorites(favs);
+    showToast("Removed from favorites");
+  } else {
+    const tags = tagsStr ? tagsStr.split(",") : ["fave"];
+    favs.push({ id: "f" + Date.now(), name: meal, meal: meal, recipeUrl: recipeUrl, tags: tags });
+    saveFavorites(favs);
+    showToast("★ Saved to favorites");
+  }
+
+  // Update star button
+  e.currentTarget.classList.toggle("starred");
+  renderFavorites();
+}
+
+function renderSummary() {
+  const content = document.getElementById("summary-content");
+  content.innerHTML = "";
+
+  DAYS.forEach((day, i) => {
+    const m = chosenMeals[day];
+    if (!m) return;
+    const card = document.createElement("div");
+    card.className = "plan-day-card";
+    const tags = (!m.isSkip && m.tags && m.tags.length) ? m.tags.map(t => `<span class="tag tag-${t}">${t}</span>`).join("") : "";
+    const favTag = m.isFavorite ? `<span class="tag tag-fave">fave</span>` : "";
+    card.innerHTML = `
+      <div class="plan-day-card-header">
+        <div class="plan-day-card-day">${SHORT[i]} · ${day}</div>
+        <div style="display:flex;gap:5px;">${tags}${favTag}</div>
+      </div>
+      <div class="plan-day-card-meal">${m.meal}</div>
+      ${m.description ? `<div class="plan-day-card-desc">${m.description}</div>` : ""}
+      ${m.recipeUrl ? `<a class="meal-recipe-link" href="${m.recipeUrl}" target="_blank" style="margin-top:6px;display:inline-flex;">View recipe →</a>` : ""}`;
+    content.appendChild(card);
+  });
+
+  // Grocery
+  const gContent = document.getElementById("grocery-content");
+  gContent.innerHTML = "";
+
+  if (Object.keys(groceryList).length === 0) {
+    gContent.innerHTML = `<div style="padding:0 16px;color:var(--text3);font-size:14px;">Generate a plan to see your grocery list.</div>`;
+    return;
+  }
+
+  Object.entries(groceryList).forEach(([cat, items]) => {
+    if (!Array.isArray(items) || items.length === 0) return;
+    const div = document.createElement("div");
+    div.className = "grocery-category";
+    div.innerHTML = `<div class="grocery-cat-name">${cat}</div>`;
+    items.forEach(item => {
+      const key = cat + ":" + item;
+      const checked = !!checkedItems[key];
+      const row = document.createElement("div");
+      row.className = "grocery-item";
+      row.innerHTML = `
+        <div class="grocery-check ${checked ? 'checked' : ''}" onclick="toggleCheck('${escHtml(key)}', this)"></div>
+        <div class="grocery-item-name ${checked ? 'checked' : ''}">${item}</div>`;
+      div.appendChild(row);
+    });
+    gContent.appendChild(div);
+  });
+}
+
+function toggleCheck(key, el) {
+  checkedItems[key] = !checkedItems[key];
+  el.classList.toggle("checked");
+  el.nextElementSibling.classList.toggle("checked");
+}
+
+function renderFavorites() {
+  const favs = getFavorites();
+  const content = document.getElementById("favorites-content");
+  content.innerHTML = "";
+
+  if (favs.length === 0) {
+    content.innerHTML = `<div class="empty-state"><div class="empty-icon">⭐</div><div class="empty-title">No favorites yet</div><div class="empty-body">Tap the star on any meal option to save it here.</div></div>`;
+    return;
+  }
+
+  favs.forEach((fav, i) => {
+    const div = document.createElement("div");
+    div.className = "fav-manage-item";
+    div.innerHTML = `
+      <span style="font-size:20px;">⭐</span>
+      <div class="fav-manage-name">${fav.name}</div>
+      ${fav.recipeUrl ? `<a href="${fav.recipeUrl}" target="_blank" style="color:var(--accent);font-size:13px;font-weight:600;text-decoration:none;">Recipe</a>` : ""}
+      <button class="fav-delete-btn" onclick="deleteFavorite(${i})">✕</button>`;
+    content.appendChild(div);
+  });
+}
+
+function deleteFavorite(i) {
+  const favs = getFavorites();
+  favs.splice(i, 1);
+  saveFavorites(favs);
+  renderFavorites();
+  showToast("Removed from favorites");
+}
+
+async function callClaude(key, prompt, maxTokens) {
+  const res = await fetch("/.netlify/functions/claude", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      apiKey: key,
+      model: "claude-opus-4-6",
+      max_tokens: maxTokens,
+      system: "You are a meal planning assistant. Respond with only raw JSON. No markdown. Start with { end with }.",
+      messages: [{ role: "user", content: prompt }]
+    })
+  });
+  if (!res.ok) { const t = await res.text(); throw new Error("API " + res.status + ": " + t.slice(0,100)); }
+  const data = await res.json();
+  return data.content[0].text.trim();
+}
+
+function parseJSON(raw) {
+  const cleaned = raw.replace(/^```json\s*/i,"").replace(/^```\s*/i,"").replace(/\s*```$/i,"").trim();
+  const s = cleaned.indexOf("{"), e = cleaned.lastIndexOf("}");
+  if (s === -1 || e === -1) throw new Error("No JSON found");
+  return JSON.parse(cleaned.slice(s, e+1));
+}
+
+function escHtml(str) { return (str||"").replace(/'/g,"&apos;").replace(/"/g,"&quot;"); }
+
+function showLoading(text) {
+  document.getElementById("loading-text").textContent = text;
+  document.getElementById("loading").classList.add("visible");
+}
+function updateLoading(text) { document.getElementById("loading-text").textContent = text; }
+function hideLoading() { document.getElementById("loading").classList.remove("visible"); }
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2500);
+}
+</script>
+</body>
+</html>
